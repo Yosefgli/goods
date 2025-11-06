@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ניהול מלאי - סריקת ברקוד</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      direction: rtl;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      background-color: #f6f6f6;
+    }
+    #scanner {
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+    #product-section {
+      display: none;
+    }
+    iframe {
+      width: 100%;
+      height: 300px;
+      border: none;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .qty-control {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    input[type="number"] {
+      width: 80px;
+      font-size: 1.2em;
+      text-align: center;
+      padding: 5px;
+    }
+    button {
+      background-color: #008cff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 1em;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #006fd6;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>סרוק ברקוד</h2>
+  <div id="scanner"></div>
+
+  <div id="product-section">
+    <h3>מוצר שנסרק</h3>
+    <iframe id="fillout-frame" loading="lazy"></iframe>
+
+    <div class="qty-control">
+      <button onclick="changeQty(-1)">−</button>
+      <input type="number" id="qty" value="1" min="1">
+      <button onclick="changeQty(1)">+</button>
+    </div>
+
+    <button id="sendBtn" onclick="sendData()">שלח</button>
+  </div>
+
+  <script>
+    const scanner = new Html5Qrcode("scanner");
+    let currentBarcode = "";
+
+    function startScanner() {
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        (decodedText) => {
+          currentBarcode = decodedText;
+          scanner.stop();
+          showProduct(decodedText);
+        }
+      ).catch(err => console.error(err));
+    }
+
+    function showProduct(barcode) {
+      document.getElementById("scanner").style.display = "none";
+      document.getElementById("product-section").style.display = "block";
+
+      // טען את טופס Fillout עם הברקוד ב־URL
+      const filloutURL = `https://forms.chabad.kz/t/7XJM4hH1prus?id=${barcode}`;
+      document.getElementById("fillout-frame").src = filloutURL;
+    }
+
+    function changeQty(diff) {
+      const input = document.getElementById("qty");
+      input.value = Math.max(1, parseInt(input.value) + diff);
+    }
+
+    function sendData() {
+      const qty = document.getElementById("qty").value;
+      fetch("https://hooks.airtable.com/workflows/v1/genericWebhook/apphy4N0Da9zV9vzd/wfluIEDlgomTdjyUF/wtr5wrw0V0iMvgKWg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          barcode: currentBarcode,
+          quantity: qty,
+          timestamp: new Date().toISOString()
+        })
+      })
+      .then(() => {
+        alert("הנתונים נשלחו בהצלחה ✅");
+        resetApp();
+      })
+      .catch(err => {
+        alert("שגיאה בשליחה ❌");
+        console.error(err);
+      });
+    }
+
+    function resetApp() {
+      document.getElementById("product-section").style.display = "none";
+      document.getElementById("scanner").style.display = "block";
+      document.getElementById("qty").value = 1;
+      startScanner();
+    }
+
+    // הפעלת הסורק בהתחלה
+    startScanner();
+  </script>
+</body>
+</html>
