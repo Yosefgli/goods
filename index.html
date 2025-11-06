@@ -2,60 +2,68 @@
 <html lang="he">
 <head>
   <meta charset="UTF-8">
-  <title>סריקת ברקוד ושליחת נתונים</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>סריקת מלאי</title>
   <style>
     body {
-      font-family: sans-serif;
+      font-family: Arial, sans-serif;
       text-align: center;
       direction: rtl;
-      padding: 20px;
+      background-color: #f9f9f9;
+      margin: 0;
+      padding: 0;
     }
     #scanner {
-      width: 100%;
-      max-width: 400px;
-      margin: auto;
+      margin-top: 40px;
     }
     #productForm {
       display: none;
+      margin-top: 30px;
+      padding: 20px;
     }
     img {
-      width: 100px;
-      height: auto;
-      margin-bottom: 10px;
+      width: 120px;
+      border-radius: 10px;
     }
-    input[type=number] {
-      font-size: 18px;
+    input[type="number"] {
       width: 80px;
+      font-size: 18px;
       text-align: center;
     }
     button {
-      margin-top: 15px;
-      padding: 10px 20px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 25px;
       font-size: 18px;
       cursor: pointer;
+      margin-top: 20px;
+    }
+    button:hover {
+      background-color: #0056b3;
     }
   </style>
 </head>
 <body>
+
   <h2>סרוק ברקוד</h2>
   <div id="scanner"></div>
 
   <div id="productForm">
-    <h3>פרטי מוצר</h3>
     <iframe id="filloutForm" src="" width="100%" height="250" frameborder="0"></iframe>
     <img id="productImage" src="" alt="תמונה של המוצר">
     <p>כמות במלאי: <span id="stockCount"></span></p>
-    <p>
-      <label>כמה הוצאתי:</label>
-      <input type="number" id="quantity" value="1" min="1">
-    </p>
+    <label>כמה הוצאתי:</label>
+    <input type="number" id="quantity" value="1" min="1">
+    <br>
     <button id="sendBtn">שלח</button>
   </div>
 
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script>
-    const webhookUrl = "https://hooks.airtable.com/workflows/v1/genericWebhook/apphy4N0Da9zV9vzd/wfluIEDlgomTdjyUF/wtr5wrw0V0iMvgKWg"; // החלף לכתובת שלך
-    const filloutBaseUrl = "https://forms.chabad.kz/t/7XJM4hH1prus?id="; // כתובת טופס Fillout שלך
+    const webhookUrl = "https://hooks.airtable.com/workflows/v1/genericWebhook/apphy4N0Da9zV9vzd/wfluIEDlgomTdjyUF/wtr5wrw0V0iMvgKWg";
+    const filloutBaseUrl = "https://forms.chabad.kz/t/7XJM4hH1prus?id=";
 
     const scannerDiv = document.getElementById("scanner");
     const productForm = document.getElementById("productForm");
@@ -74,7 +82,8 @@
         barcode => {
           html5QrCode.stop();
           handleBarcode(barcode);
-        }
+        },
+        errorMessage => {}
       );
     }
 
@@ -86,7 +95,7 @@
       
       filloutForm.src = filloutBaseUrl + encodeURIComponent(barcode);
       productImage.src = "https://via.placeholder.com/100x100.png?text=" + barcode;
-      stockCount.textContent = Math.floor(Math.random() * 50 + 1); // דמו בלבד
+      stockCount.textContent = Math.floor(Math.random() * 50 + 1);
     }
 
     sendBtn.addEventListener("click", async () => {
@@ -105,13 +114,19 @@
           body: JSON.stringify(payload)
         });
 
+        const text = await response.text();
+
         if (!response.ok) {
-          throw new Error("שגיאה בשליחת הנתונים: " + response.statusText);
+          throw new Error("שגיאת רשת: " + response.statusText);
+        }
+
+        if (text && text.includes("error")) {
+          throw new Error("שרת Airtable החזיר שגיאה: " + text);
         }
 
         alert("נשלח בהצלחה!");
       } catch (err) {
-        alert("שגיאה: " + err.message);
+        alert("שגיאה בשליחה: " + err.message);
       }
 
       productForm.style.display = "none";
